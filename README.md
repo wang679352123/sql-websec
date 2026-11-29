@@ -2,31 +2,35 @@
 
 个人 Web 安全练习工具集（Python），仅用于本地靶场与已授权测试。
 
-> ⚠️ 本项目仅用于安全学习与授权环境测试，禁止用于任何未经授权的系统。
+仅用于安全学习与授权环境测试，禁止用于任何未经授权的系统。
 
 ## 项目简介
 
-把手工做 Web 漏洞练习时重复的步骤脚本化。目前包含：
+把手工做 SQL 注入时重复的步骤脚本化。目前包含一个公共底座和两种注入方式：
 
-- 一个公共底座（HTTP 请求、参数解析、判断标志探测）
-- 一个布尔盲注模块（二分猜解数据）
-- 一个列数探测模块（order by 二分）
+- **布尔盲注**：二分猜字符，适合页面有/无数据差异的站点
+- **UNION 注入**：先数显列，再取表名、列名、数据
 
-## 功能模块
+命令行入口只需要一个 URL，其余参数能自动推断的都自动推断。
 
-| 文件 | 类 | 说明 |
-|---|---|---|
-| `sqli_blind.py` | `SQLInjection` | 公共底座：请求、参数、判断标志探测 |
-| `Bool_sqli.py` | `BoolSQLi` | 布尔盲注：二分猜解 + 结果还原 |
-| `time_bool.py` | `UnionInjection` | 列数探测：order by 二分 |
+## 功能
+
+| 能力 | 说明 |
+|---|---|
+| 自动取参数 | 不传 `-p` 时，从 URL 查询串或 POST 数据里取第一个 |
+| 自动试闭合 | 不传 `--prefix` 时，依次尝试 `-1'`、`1'`、`-1"`、`1"`、`-1`、`1` |
+| 自动选模式 | 传了 `-D`/`-C` 走布尔盲注，否则走 UNION 枚举 |
+| 布尔二分 | `ascii(substr(...)) > mid`，0~127 折半 |
+| UNION 取数 | 先 order by 数显列，再用标记找显位列，最后取表名/列名 |
 
 ## 目录结构
 
 ```text
 wang-websec/
-├── sqli_blind.py   # 公共底座
-├── Bool_sqli.py    # 布尔盲注
-├── time_bool.py    # 列数探测（order by）
+├── sqli_blind.py    # 公共底座：请求、参数、判断标志探测
+├── Bool_sqli.py     # 布尔盲注：二分猜解
+├── time_bool.py     # UNION 注入：列数 → 表名 → 列名
+├── argpars.py       # 命令行入口
 ├── README.md
 └── LICENSE
 ```
@@ -35,8 +39,6 @@ wang-websec/
 
 - Python 3.8+
 - 第三方依赖：`requests`
-
-> `logging`、`re`、`threading`、`html` 属于 Python 标准库，无需安装。
 
 ```bash
 pip install requests
@@ -49,91 +51,95 @@ git clone https://github.com/wang679352123/wang-websec.git
 cd wang-websec
 ```
 
-### 示例 1：布尔盲注（sqli-labs Less-8）
+### 1. 只给一个 URL（UNION 枚举）
 
-```python
-from Bool_sqli import BoolSQLi
-
-with BoolSQLi(
-    url="http://127.0.0.1:{port}/Less-8/?id=1",
-    table_name="users",
-    columns=["username", "password"],
-    prefix="-1'",
-    suffix=" -- ",
-    op="OR",
-) as tool:
-    data = tool.run()      # 自动探测判断标志 + 二分猜解
-    print(data)
+```bash
+python argpars.py -u "http://target/Less-1/?id=1"
 ```
 
-### 示例 2：列数探测（order by）
+会自动：
 
-```python
-from time_bool import UnionInjection
+1. 从 URL 取参数 `id`；
+2. 试出闭合方式；
+3. 数出列数、找显位列；
+4. 打印表名和列名。
 
-g = UnionInjection(
-        "http://localhost:{port}/Less-11/?uname=&passwd&submit=Submit",
-        columns="password",
-        prefix="admin'",
+### 2. 指定表名列名（布尔盲注猜数据）
 
-         op="or",
-         method="POST",
-         extra_params={"submit":"Submit","passwd":"admin"})
-    print("列数:", g.action())
+```bash
+python argpars.py -u "http://target/Less-8/?id=1" \
+  -D users -C username password
 ```
 
-## 参数说明（公共底座）
+输出形如：
 
-| 参数 | 默认值 | 说明 |
+```text
+{'admin': 'admin123', 'alice': 'pass456'}
+```
+
+### 3. POST 表单（sqli-labs Less-11）
+
+```bash
+python argpars.py -u "http://target/Less-11/" \
+  -m POST -T form \
+  --extra passwd=admin --extra submit=Submit \
+  -D users -C username password
+```
+
+### 4. 已知闭合方式时手动指定
+
+```bash
+python argpars.py -u "http://target/Less-1/?id=1" \
+  --prefix "-1'" --op or
+```
+
+## 参数说明
+
+| 参数 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `-u/--url` | 是 | – | 目标 URL |
+| `-p/--params-name` | 否 | 自动 | 注入参数名 |
+| `--prefix` | 否 | 自动尝试 | 闭合前缀，如 `-1'` |
+| `--suffix` | 否 | `" -- "` | 注释后缀 |
+| `--op` | 否 | 按前缀推断 | `and` / `or` |
+| `-D/--table-name` | 否 | – | 表名；传了就按布尔盲注猜数据 |
+| `-C/--columns` | 否 | – | 列名；可传多个 |
+| `--keyword` | 否 | 自动探测 | 判断标志 |
+| `--timeout` | 否 | 10 | 单次请求超时（秒） |
+| `--max-length` | 否 | 250 | 最多猜解字符数 |
+| `-m/--method` | 否 | `get` | GET / POST |
+| `-T/--body-type` | 否 | `form` | POST 体：form / json |
+| `--extra` | 否 | – | 额外请求参数，`KEY=VALUE`，可重复 |
+| `--post-data` | 否 | – | POST 数据，`KEY=VALUE`，可重复 |
+| `--mode` | 否 | `auto` | `auto` / `bool` / `union` |
+| `--log-level` | 否 | `INFO` | DEBUG / INFO / WARNING / ERROR |
+
+## 闭合方式怎么选
+
+`prefix` 让原条件变真还是变假，决定 `op` 用 AND 还是 OR：
+
+| prefix | 原条件 | 用 |
 |---|---|---|
-| `url` | 必填 | 目标地址 |
-| `method` | `"get"` | 请求方法：`get` / `post` |
-| `body_type` | `"form"` | POST 请求体格式：`form` / `json` |
-| `headers` | `None` | 自定义请求头，默认使用内置 UA |
-| `prefix` | `"-1'"` | 注入点闭合前缀 |
-| `suffix` | `" -- "` | 注释符后缀 |
-| `op` | `"OR"` | 连接词：`AND` / `OR` |
-| `table_name` | `"users"` | 要读取的表名 |
-| `columns` | 必填 | 要读取的列名，字符串或列表 |
-| `keyword` | `None` | 判断标志，`None` 表示自动探测 |
-| `params_name` | `None` | 注入参数名，`None` 表示从 URL 自动解析 |
-| `timeout` | `10` | 单次请求超时（秒） |
-| `max_length` | `250` | 最多猜解的字符数 |
-| `extra_params` | `None` | 除注入点外每次请求需携带的字段 |
+| `-1'` | 假 | OR |
+| `1'` | 真 | AND |
+| `-1` | 假 | OR |
+| `1` | 真 | AND |
 
-## 工作原理
-
-### 公共底座
-
-1. 从 URL 或 `params_name` 确定候选参数；
-2. 对每个参数发送 `1=1` 与 `1=2`，两次采样取交集，排除动态内容；
-3. 找到“稳定且有区分度”的文字作为判断标志，并锁定注入参数。
-
-### 布尔盲注
-
-```sql
-ascii(substr((select group_concat(列) from 表), 位置, 1)) > mid
-```
-
-在 0~127 内二分：页面含标志说明条件为真，字符大于 `mid`；否则记录 `mid` 并向下收窄。
-
-### 列数探测
-
-`order by N` 在 `N` 不超过列数时正常返回，超过时报错。用二分找到最大的合法 `N`，即列数。
+选错的话，`1=1` 和 `1=2` 的响应会一模一样。
 
 ## 已知限制
 
-- 布尔盲注目前只支持 ASCII 0~127，暂不支持多字节字符
-- 需要已知表名与列名
-- 受 MySQL `group_concat_max_len` 限制，超长数据会被截断
-- 列数探测需要页面有数据，`prefix` 要用有效 id
-- 尚未实现时间盲注、联合注入、报错注入
+- 只支持 MySQL 的 `information_schema`
+- `group_concat` 默认 1024 字节，结果过长会被截断
+- 布尔盲注只处理 ASCII 0~127，暂不支持多字节字符
+- UNION 取数时 `prefix` 要用查不到数据的值（如 `-1'`）
+- 自动试闭合会多打几组请求；已知时建议手动传 `--prefix`
 
 ## 后续计划
 
 - [ ] 时间盲注模块
-- [ ] 联合注入模块
 - [ ] 报错注入模块
+- [ ] 结果导出（JSON / CSV）
 
 ## 免责声明
 
