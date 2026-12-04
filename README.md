@@ -1,158 +1,210 @@
 # sql-websec
-把已经会的东西用代码记录下来
 
-把思路转化为代码，让代码替我思考，参数不再靠眼睛找，代码去解析查询串和 POST 数据；模式不再靠人挑，给不给表名列名，代码自己决定走 UNION 还是盲注；显位列不再靠运气，代码往每一列塞一个标记，谁出现就用谁
+> 把已经会的东西用代码记录下来，把思路转化为代码，让代码替我思考。
 
-这不是让代码变聪明，是让判断不再依赖记性。会的写下来，下一次就不必重新会一遍；错的也写下来，下一次就不会在同一个地方再错一次
+一套用 Python 编写的 SQL 注入检测与验证工具集，围绕 **sqli-labs / DVWA** 等本地靶场边学边写。
 
-Web 安全练习工具集，仅用于本地靶场与已授权测试。
+搞清楚工具内部到底在做什么。
 
-仅用于安全学习与授权环境测试，禁止用于任何未经授权的系统。
+---
 
-## 项目简介
+## ⚠️ 使用范围
 
-把手工做 SQL 注入时重复的步骤脚本化。目前包含一个公共底座和两种注入方式：
+本项目仅用于**学习**与**已获得书面授权**的安全测试。
 
-- **布尔盲注**：二分猜字符，适合页面有/无数据差异的站点
-- **UNION 注入**：先数显列，再取表名、列名、数据
+| | |
+|---|---|
+| ✅ 允许 | 本地靶场（sqli-labs、DVWA、Pikachu）、你自己的实验环境、签署授权书的目标 |
+| ❌ 禁止 | 任何未经授权的第三方系统 |
 
-命令行入口只需要一个 URL，其余参数能自动推断的都自动推断。
+未经授权对他人系统发起扫描或测试，在多数国家和地区属于违法行为。使用者需自行承担全部后果，作者不承担任何连带责任。
+
+---
 
 ## 功能
 
-| 能力 | 说明 |
-|---|---|
-| 自动取参数 | 不传 `-p` 时，从 URL 查询串或 POST 数据里取第一个 |
-| 自动试闭合 | 不传 `--prefix` 时，依次尝试 `-1'`、`1'`、`-1"`、`1"`、`-1`、`1` |
-| 自动选模式 | 传了 `-D`/`-C` 走布尔盲注，否则走 UNION 枚举 |
-| 布尔二分 | `ascii(substr(...)) > mid`，0~127 折半 |
-| UNION 取数 | 先 order by 数显列，再用标记找显位列，最后取表名/列名 |
+| 能力 | 状态 | 说明 |
+|---|---|---|
+| 布尔盲注 | ✅ 可用 | 二分查找逐字符猜解，支持 GET / POST（form / json） |
+| 联合注入 | ✅ 可用 | `order by` 二分列数 → 找显位列 → 脱表名列名 → 取数据 |
+| 时间盲注验证 | ✅ 实验 | 单脚本验证目标是否存在时间型盲注 |
+| 判断标志自动探测 | ✅ 可用 | 自动对比真假两次响应，找出稳定且不复现的差异行 |
+| 闭合方式自动尝试 | ✅ 可用 | 内置 10 组常见 prefix / op / suffix 组合 |
+| 报错注入 | ⬜ 计划 | |
+| WAF 绕过 | ⬜ 计划 | |
+
+---
+
+## 核心概念
+
+这套工具的所有参数都围绕四个词：
+
+| 名词 | 含义 | 例子 |
+|---|---|---|
+| `prefix` | 闭合原 SQL 语句的注入前缀 | `-1'` |
+| `suffix` | 注释掉原查询剩余部分的注释符 | ` -- `（MySQL 中 `--` 后必须跟一个空格） |
+| `op` | 连接词。原条件为真用 `AND`，为假用 `OR` | `OR` |
+| `keyword` | 判断标志：页面「有数据」时才出现的一段文字 | `Your Login name` |
+
+**为什么 `prefix` 和 `op` 要配套**：`-1'` 让原条件为假，所以必须用 `OR` 才能构造出「一真一假」的差异。搭配反了，真假两次响应会完全一样，一个字符都猜不出来。
+
+---
 
 ## 目录结构
 
 ```text
-wang-websec/
-├── sqli_blind.py    # 公共底座：请求、参数、判断标志探测
-├── Bool_sqli.py     # 布尔盲注：二分猜解
-├── time_bool.py     # UNION 注入：列数 → 表名 → 列名
-├── argpars.py       # 命令行入口
-├── README.md
-└── LICENSE
+.
+├── sqli_blind.py          # 基类 SQLInjection：HTTP 请求、参数解析、判断标志探测
+├── Bool_sqli.py           # BoolSQLi：布尔盲注，二分猜解 + 结果还原
+├── union_injection.py     # UnionInjection：联合注入，列数 → 显位列 → 表名 → 列名 → 数据
+├── argpars.py             # 命令行入口
+├── time_bool.py           # 时间盲注验证脚本（实验）
+├── main.py                # FastAPI 封装（本地调用，待完善）
+├── recv.py                # 本地测试用简易 HTTP 服务器
+├── LICENSE
+└── README.md
 ```
 
-## 环境要求
+> `main.py` / `recv.py` 属于开发期的实验代码，不参与主流程。
 
-- Python 3.8+
-- 第三方依赖：`requests`
+---
+
+## 快速开始
+
+### 环境
+
+- Python 3.8+（开发环境为 3.11）
+- 依赖：`requests`
 
 ```bash
 pip install requests
 ```
 
-## 快速开始
+### 准备靶场
 
-```bash
-git clone https://github.com/wang679352123/wang-websec.git
-cd wang-websec
-```
-
-### 1. 只给一个 URL（UNION 枚举）
-
-```bash
-python argpars.py -u "http://target/Less-1/?id=1"
-```
-
-会自动：
-
-1. 从 URL 取参数 `id`；
-2. 试出闭合方式；
-3. 数出列数、找显位列；
-4. 打印表名和列名。
-
-### 2. 指定表名列名（布尔盲注猜数据）
-
-```bash
-python argpars.py -u "http://target/Less-8/?id=1" \
-  -D users -C username password
-```
-
-输出形如：
+本地起一个 sqli-labs（或用 Docker 拉现成镜像），确认能访问：
 
 ```text
-{'admin': 'admin123', 'alice': 'pass456'}
+http://127.0.0.1:8082/Less-8/?id=1
 ```
 
-### 3. POST 表单（sqli-labs Less-11）
+### 跑起来
+
+**布尔盲注**（已知表名和列名，直接猜数据）：
 
 ```bash
-python argpars.py -u "http://target/Less-11/" \
-  -m POST -T form \
-  --extra passwd=admin --extra submit=Submit \
+python argpars.py -u "http://127.0.0.1:8082/Less-8/?id=1" \
+  --prefix "-1'" --suffix " -- " --op OR \
   -D users -C username password
 ```
 
-### 4. 已知闭合方式时手动指定
+**联合注入**（只枚举结构）：
 
 ```bash
-python argpars.py -u "http://target/Less-1/?id=1" \
-  --prefix "-1'" --op or
+python argpars.py -u "http://127.0.0.1:8082/Less-1/?id=1" \
+  --prefix "-1'" --suffix " -- " --op OR \
+  --mode union
 ```
 
-## 参数说明
+**联合注入 + 把数据也取出来**：
 
-| 参数 | 必填 | 默认 | 说明 |
-|---|---|---|---|
-| `-u/--url` | 是 | – | 目标 URL |
-| `-p/--params-name` | 否 | 自动 | 注入参数名 |
-| `--prefix` | 否 | 自动尝试 | 闭合前缀，如 `-1'` |
-| `--suffix` | 否 | `" -- "` | 注释后缀 |
-| `--op` | 否 | 按前缀推断 | `and` / `or` |
-| `-D/--table-name` | 否 | – | 表名；传了就按布尔盲注猜数据 |
-| `-C/--columns` | 否 | – | 列名；可传多个 |
-| `--keyword` | 否 | 自动探测 | 判断标志 |
-| `--timeout` | 否 | 10 | 单次请求超时（秒） |
-| `--max-length` | 否 | 250 | 最多猜解字符数 |
-| `-m/--method` | 否 | `get` | GET / POST |
-| `-T/--body-type` | 否 | `form` | POST 体：form / json |
-| `--extra` | 否 | – | 额外请求参数，`KEY=VALUE`，可重复 |
-| `--post-data` | 否 | – | POST 数据，`KEY=VALUE`，可重复 |
-| `--mode` | 否 | `auto` | `auto` / `bool` / `union` |
-| `--log-level` | 否 | `INFO` | DEBUG / INFO / WARNING / ERROR |
+```bash
+python argpars.py -u "http://127.0.0.1:8082/Less-1/?id=1" --mode union --dump
+```
 
-## 闭合方式怎么选
+**不确定闭合方式**时，不传 `--prefix`，工具会依次尝试内置组合：
 
-`prefix` 让原条件变真还是变假，决定 `op` 用 AND 还是 OR：
+```bash
+python argpars.py -u "http://127.0.0.1:8082/Less-7/?id=1"
+```
 
-| prefix | 原条件 | 用 |
-|---|---|---|
-| `-1'` | 假 | OR |
-| `1'` | 真 | AND |
-| `-1` | 假 | OR |
-| `1` | 真 | AND |
+**POST 型注入**：
 
-选错的话，`1=1` 和 `1=2` 的响应会一模一样。
+```bash
+python argpars.py -u "http://127.0.0.1:8082/Less-11/" \
+  -m post -T form --post-data "uname=1&passwd=1" \
+  --prefix "-1'" --suffix " -- " --op OR \
+  -D users -C username password
+```
+
+### 常用参数
+
+| 参数 | 作用 |
+|---|---|
+| `-u / --url` | 目标 URL（必填） |
+| `-p / --params-name` | 指定注入参数，不传则自动解析 |
+| `--prefix / --suffix / --op` | 手动指定闭合方式 |
+| `-D / --table-name` | 目标表名（给了就走盲注猜数据） |
+| `-C / --columns` | 目标列名 |
+| `--keyword` | 手动指定判断标志 |
+| `--mode` | `auto` / `bool` / `union` |
+| `-m / --method` | `get` / `post` |
+| `-T / --body-type` | `form` / `json` |
+| `--extra` | 额外请求参数，可重复，如 `--extra submit=submit` |
+| `--max-length` | 最多猜解多少字符，默认 250 |
+| `--log-level` | `DEBUG` / `INFO` / `WARNING` / `ERROR` |
+
+---
+
+## 设计说明
+
+### 为什么分成基类和子类
+
+`SQLInjection` 只负责**和 HTTP 打交道**：发请求、管 Session、解析参数名、探测判断标志。
+
+具体的「怎么猜数据」交给子类：
+
+- `BoolSQLi`：二分查找逐字符猜
+- `UnionInjection`：`order by` 数位、`union select` 取数
+
+这样加一种新的注入类型（比如报错注入），只需要新写一个子类，不用碰请求层。
+
+### 为什么用二分而不是线性猜解
+
+线性猜一个 ASCII 字符最多要 127 次请求，二分只要 7 次。
+
+一个 50 字符的结果，线性要 6000+ 请求，二分只要 350 次。**盲注的瓶颈永远是请求数**，所以这个优化不是锦上添花，是能不能跑完的区别。
+
+### 判断标志怎么来的
+
+对同一个参数发两次「真」和两次「假」：
+
+1. 真页面里稳定出现的行
+2. 假页面里从来不出现的行
+3. 且这一行**不是 payload 回显**（排除页面把输入原样打印出来的情况）
+
+三个条件都满足，才认定为判断标志。这样能过滤掉大量误判。
+
+---
 
 ## 已知限制
 
-- 只支持 MySQL 的 `information_schema`
-- `group_concat` 默认 1024 字节，结果过长会被截断
-- 布尔盲注只处理 ASCII 0~127，暂不支持多字节字符
-- UNION 取数时 `prefix` 要用查不到数据的值（如 `-1'`）
-- 自动试闭合会多打几组请求；已知时建议手动传 `--prefix`
+坦诚列出来，比藏着好：
 
-## 后续计划
+1. **只支持 MySQL**。`information_schema`、`group_concat`、`concat_ws` 都是 MySQL 语法，换 Oracle / SQL Server 需要重写查询模板。
+2. **串行执行，速度慢**。一次完整枚举可能要十几分钟。
+3. **`group_concat` 默认上限 1024 字节**，超长结果会被静默截断。
+4. **网络异常时的处理不完善**。中途断开可能返回不完整的结果，目前正在修复（见路线图）。
+5. **不支持 WAF 绕过**。没有编码变形、没有随机 UA、没有请求延迟。
+6. **依赖靶场式的固定闭合**。真实目标的闭合方式是未知的，自动尝试只能覆盖常见情况。
 
-- [ ] 时间盲注模块
-- [ ] 报错注入模块
-- [ ] 结果导出（JSON / CSV）
-- [ ] 接入ssrf漏洞，xxe漏洞
+---
 
-## 免责声明
+## 路线图
 
-本项目仅供安全学习、CTF 与已获得书面授权的测试使用。
+- [ ] 网络异常与「猜解结束」区分开，失败时明确报错而不是返回残缺数据
+- [ ] 结果落盘缓存，支持断点续跑
+- [ ] 二分猜解并发化
+- [ ] 报错注入（`updatexml` / `extractvalue`）
+- [ ] `--proxy` 支持，方便用 Burp 抓包对照
+- [ ] 请求失败重试与退避
 
-使用者应自行确保测试行为合法合规，因滥用造成的后果由使用者自行承担。
+---
 
-## 许可证
+## License
 
-见 [LICENSE](LICENSE) 文件。
+[MIT](LICENSE)
+
+---
+
+> 本项目不提供任何形式的担保。请仅在合法授权的环境中使用。
