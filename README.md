@@ -147,23 +147,17 @@ python argpars.py -u "http://127.0.0.1:8082/Less-11/" \
 python argpars.py -u "http://localhost:8082/Less-8/?id=1" --dump
 ```
 
-**① 自动识别闭合方式；联合注入不可用时自动回退布尔盲注**
+<img width="1920" height="471" alt="322733f49d90d216c9248ec4155b3bd3" src="https://github.com/user-attachments/assets/9d3bd7fd-b3db-4d2a-a742-30da8257a342" />
+<img width="1890" height="450" alt="5149178a8e838eff767278989f2ed365" src="https://github.com/user-attachments/assets/c2b0cec6-0238-4ba8-ae2b-3837ccba19a4" />
+<img width="1795" height="379" alt="084e1421440097c5bf22832546ad3321" src="https://github.com/user-attachments/assets/d641c14f-b323-4d30-bb9a-ecc5d2f6d14b" />
 
-![自动识别闭合方式与回退](docs/images/01-auto-detect.png)
 
-**② 逐位二分猜解表名与列名**
 
-![枚举表名与列名](docs/images/02-enumerate.png)
-
-**③ 猜解完成，结果还原为结构化字典**
-
-![输出结构化结果](docs/images/03-result.png)
 
 ---
 
 ## 设计说明
 
-### 为什么分成基类和子类
 
 `SQLInjection` 只负责**和 HTTP 打交道**：发请求、管 Session、解析参数名、探测判断标志。
 
