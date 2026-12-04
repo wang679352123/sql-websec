@@ -4,7 +4,7 @@
 
 一套用 Python 编写的 SQL 注入检测与验证工具集，围绕 **sqli-labs / DVWA** 等本地靶场边学边写。
 
-搞清楚工具内部到底在做什么。
+目标不是复刻 sqlmap，而是**把每一种注入类型的判断流程亲手实现一遍**，搞清楚工具内部到底在做什么。
 
 ---
 
@@ -61,6 +61,7 @@
 ├── time_bool.py           # 时间盲注验证脚本（实验）
 ├── main.py                # FastAPI 封装（本地调用，待完善）
 ├── recv.py                # 本地测试用简易 HTTP 服务器
+├── docs/images/           # README 中引用的运行截图
 ├── LICENSE
 └── README.md
 ```
@@ -143,6 +144,28 @@ python argpars.py -u "http://127.0.0.1:8082/Less-11/" \
 | `--extra` | 额外请求参数，可重复，如 `--extra submit=submit` |
 | `--max-length` | 最多猜解多少字符，默认 250 |
 | `--log-level` | `DEBUG` / `INFO` / `WARNING` / `ERROR` |
+
+---
+
+## 运行示例
+
+以下截图来自 sqli-labs **Less-8**（布尔盲注靶场），命令：
+
+```bash
+python argpars.py -u "http://localhost:8082/Less-8/?id=1" --dump
+```
+
+**① 自动识别闭合方式；联合注入不可用时自动回退布尔盲注**
+
+![自动识别闭合方式与回退](docs/images/01-auto-detect.png)
+
+**② 逐位二分猜解表名与列名**
+
+![枚举表名与列名](docs/images/02-enumerate.png)
+
+**③ 猜解完成，结果还原为结构化字典**
+
+![输出结构化结果](docs/images/03-result.png)
 
 ---
 
