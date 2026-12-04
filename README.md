@@ -2,7 +2,7 @@
 
 > 把已经会的东西用代码记录下来，把思路转化为代码，让代码替我思考。
 
-一套用 Python 编写的 SQL 注入检测与验证工具集，围绕 **sqli-labs / DVWA** 等本地靶场边学边写。
+一套用 Python 编写的 SQL 注入检测与验证工具集，围绕 **sqli-labs / PortSwgger**等本地靶场边学边写。
 
 目标不是复刻 sqlmap，而是**把每一种注入类型的判断流程亲手实现一遍**，搞清楚工具内部到底在做什么。
 
@@ -58,17 +58,11 @@
 ├── Bool_sqli.py           # BoolSQLi：布尔盲注，二分猜解 + 结果还原
 ├── union_injection.py     # UnionInjection：联合注入，列数 → 显位列 → 表名 → 列名 → 数据
 ├── argpars.py             # 命令行入口
-├── time_bool.py           # 时间盲注验证脚本（实验）
-├── main.py                # FastAPI 封装（本地调用，待完善）
-├── recv.py                # 本地测试用简易 HTTP 服务器
+├── time_bool.py           # 时间盲注验证脚本（实验）               
 ├── docs/images/           # README 中引用的运行截图
 ├── LICENSE
 └── README.md
-```
 
-> `main.py` / `recv.py` 属于开发期的实验代码，不参与主流程。
-
----
 
 ## 快速开始
 
