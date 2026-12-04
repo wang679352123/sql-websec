@@ -4,7 +4,7 @@
 
 一套用 Python 编写的 SQL 注入检测与验证工具集，围绕 **sqli-labs / PortSwgger**等本地靶场边学边写。
 
-目标不是复刻 sqlmap，而是**把每一种注入类型的判断流程亲手实现一遍**，搞清楚工具内部到底在做什么。
+搞清楚工具内部到底在做什么。
 
 ---
 
@@ -36,8 +36,6 @@
 ---
 
 ## 核心概念
-
-这套工具的所有参数都围绕四个词：
 
 | 名词 | 含义 | 例子 |
 |---|---|---|
@@ -195,8 +193,6 @@ python argpars.py -u "http://localhost:8082/Less-8/?id=1" --dump
 ---
 
 ## 已知限制
-
-坦诚列出来，比藏着好：
 
 1. **只支持 MySQL**。`information_schema`、`group_concat`、`concat_ws` 都是 MySQL 语法，换 Oracle / SQL Server 需要重写查询模板。
 2. **串行执行，速度慢**。一次完整枚举可能要十几分钟。
