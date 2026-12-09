@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import requests
 
-# 默认配置集中在这里，调用方可以覆盖，不散落在方法体里
+# 默认配置
 DEFAULT_METHOD = "get"
 DEFAULT_BODY_TYPE = "form"
 DEFAULT_PREFIX = "-1'"
@@ -35,7 +35,7 @@ SUPPORTED_OPERATORS = ("AND", "OR")
 JSON_BODY_TYPES = ("json", "application/json")
 FORM_BODY_TYPES = ("form", "application/x-www-form-urlencoded")
 
-# 多列拼接时用的分隔符：0x3a 是冒号 ":" 的十六进制写法
+# 多列拼接时用的分隔符：0x3a
 COLUMN_SEPARATOR_HEX = "0x3a"
 # 判断标志所在行太短容易误判，低于这个长度直接跳过
 MIN_KEYWORD_LINE_LENGTH = 6
@@ -355,4 +355,4 @@ class SQLInjection:
         return None
 
 
-# 盲注的猜解流程已拆分到 Bool_sqli.py 的 BoolSQLi.blind_sql()
+
