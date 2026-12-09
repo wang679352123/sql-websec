@@ -56,8 +56,6 @@
 ├── Bool_sqli.py           # BoolSQLi：布尔盲注，二分猜解 + 结果还原
 ├── union_injection.py     # UnionInjection：联合注入，列数 → 显位列 → 表名 → 列名 → 数据
 ├── argpars.py             # 命令行入口
-├── time_bool.py           # 时间盲注验证脚本（实验）               
-├── docs/images/           # README 中引用的运行截图
 ├── LICENSE
 └── README.md
 
