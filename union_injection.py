@@ -176,7 +176,7 @@ class unioninjection(sql_injection):
         )  # 内置函数 any()：任意一个特征命中就算报错
 
     def _detect_signal(self, parameter):
-        """判断页面响应属于 a / b / c 哪一类（页面类型，不是注入类型）。
+        """判断页面响应属于 a / b / c 哪一类（页面类型）。
 
         两个探针：
             order by 1   一定合法；
