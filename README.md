@@ -1,21 +1,11 @@
-# sql-websec
-
-> 把已经会的东西用代码记录下来，把思路转化为代码，让代码替我思考。
-
-一套用 Python 编写的 SQL 注入检测与验证工具集，围绕 **sqli-labs / PortSwgger**等本地靶场边学边写。
-
-搞清楚工具内部到底在做什么。
-
----
-
 ## ⚠️ 使用范围
 
 本项目仅用于**学习**与**已获得书面授权**的安全测试。
 
-| | |
-|---|---|
-| ✅ 允许 | 本地靶场（sqli-labs、DVWA、Pikachu）、你自己的实验环境、签署授权书的目标 |
-| ❌ 禁止 | 任何未经授权的第三方系统 |
+| |                                                            |
+|---|------------------------------------------------------------|
+| ✅ 允许 | 本地靶场（sqli-labs、DVWA、Pikachu,PortSwigger）、你自己的实验环境、签署授权书的目标 |
+| ❌ 禁止 | 任何未经授权的第三方系统                                               |
 
 未经授权对他人系统发起扫描或测试，在多数国家和地区属于违法行为。使用者需自行承担全部后果，作者不承担任何连带责任。
 
@@ -37,6 +27,8 @@
 
 ## 核心概念
 
+这套工具的所有参数都围绕四个词：
+
 | 名词 | 含义 | 例子 |
 |---|---|---|
 | `prefix` | 闭合原 SQL 语句的注入前缀 | `-1'` |
@@ -44,7 +36,6 @@
 | `op` | 连接词。原条件为真用 `AND`，为假用 `OR` | `OR` |
 | `keyword` | 判断标志：页面「有数据」时才出现的一段文字 | `Your Login name` |
 
-**为什么 `prefix` 和 `op` 要配套**：`-1'` 让原条件为假，所以必须用 `OR` 才能构造出「一真一假」的差异。搭配反了，真假两次响应会完全一样，一个字符都猜不出来。
 
 ---
 
@@ -58,7 +49,6 @@
 ├── argpars.py             # 命令行入口
 ├── LICENSE
 └── README.md
-
 
 ## 快速开始
 
@@ -89,7 +79,7 @@ python argpars.py -u "http://127.0.0.1:8082/Less-8/?id=1" \
   -D users -C username password
 ```
 
-**联合注入**（只枚举结构）：
+**联合注入**：
 
 ```bash
 python argpars.py -u "http://127.0.0.1:8082/Less-1/?id=1" \
@@ -145,17 +135,23 @@ python argpars.py -u "http://127.0.0.1:8082/Less-11/" \
 python argpars.py -u "http://localhost:8082/Less-8/?id=1" --dump
 ```
 
-<img width="1920" height="471" alt="322733f49d90d216c9248ec4155b3bd3" src="https://github.com/user-attachments/assets/9d3bd7fd-b3db-4d2a-a742-30da8257a342" />
-<img width="1890" height="450" alt="5149178a8e838eff767278989f2ed365" src="https://github.com/user-attachments/assets/c2b0cec6-0238-4ba8-ae2b-3837ccba19a4" />
-<img width="1795" height="379" alt="084e1421440097c5bf22832546ad3321" src="https://github.com/user-attachments/assets/d641c14f-b323-4d30-bb9a-ecc5d2f6d14b" />
+**① 自动识别闭合方式；联合注入不可用时自动回退布尔盲注**
 
+![自动识别闭合方式与回退](docs/images/01-auto-detect.png)
 
+**② 逐位二分猜解表名与列名**
 
+![枚举表名与列名](docs/images/02-enumerate.png)
+
+**③ 猜解完成，结果还原为结构化字典**
+
+![输出结构化结果](docs/images/03-result.png)
 
 ---
 
 ## 设计说明
 
+### 为什么分成基类和子类
 
 `SQLInjection` 只负责**和 HTTP 打交道**：发请求、管 Session、解析参数名、探测判断标志。
 
@@ -164,13 +160,6 @@ python argpars.py -u "http://localhost:8082/Less-8/?id=1" --dump
 - `BoolSQLi`：二分查找逐字符猜
 - `UnionInjection`：`order by` 数位、`union select` 取数
 
-这样加一种新的注入类型（比如报错注入），只需要新写一个子类，不用碰请求层。
-
-### 为什么用二分而不是线性猜解
-
-线性猜一个 ASCII 字符最多要 127 次请求，二分只要 7 次。
-
-一个 50 字符的结果，线性要 6000+ 请求，二分只要 350 次。**盲注的瓶颈永远是请求数**，所以这个优化不是锦上添花，是能不能跑完的区别。
 
 ### 判断标志怎么来的
 
@@ -180,7 +169,7 @@ python argpars.py -u "http://localhost:8082/Less-8/?id=1" --dump
 2. 假页面里从来不出现的行
 3. 且这一行**不是 payload 回显**（排除页面把输入原样打印出来的情况）
 
-三个条件都满足，才认定为判断标志。这样能过滤掉大量误判。
+三个条件都满足，才认定为判断标志。
 
 ---
 
