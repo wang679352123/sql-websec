@@ -27,7 +27,7 @@ from sqli_blind import (
 )
 from union_injection import unioninjection
 
-# 自动探测闭合方式时的候选组合；这是候选策略，不是写死的目标
+# 自动探测闭合方式时的候选组合
 PREFIX_CANDIDATES = (
     ("-1'", "OR", " -- "),
     ("1'", "AND", " -- "),
@@ -39,6 +39,7 @@ PREFIX_CANDIDATES = (
     ("-1')", "or", " -- "),
     ("-1'))", "OR", " -- "),
     ('-1"))', "OR", " -- "),
+    ("Pets'","OR"," -- ")
 )
 
 
