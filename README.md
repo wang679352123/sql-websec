@@ -134,18 +134,9 @@ python argpars.py -u "http://127.0.0.1:8082/Less-11/" \
 ```bash
 python argpars.py -u "http://localhost:8082/Less-8/?id=1" --dump
 ```
-
-**① 自动识别闭合方式；联合注入不可用时自动回退布尔盲注**
-
-![自动识别闭合方式与回退](docs/images/01-auto-detect.png)
-
-**② 逐位二分猜解表名与列名**
-
-![枚举表名与列名](docs/images/02-enumerate.png)
-
-**③ 猜解完成，结果还原为结构化字典**
-
-![输出结构化结果](docs/images/03-result.png)
+<img width="1920" height="471" alt="322733f49d90d216c9248ec4155b3bd3" src="https://github.com/user-attachments/assets/46c792f8-9b4b-45a7-b12b-31d9cb86710a" />
+<img width="1890" height="450" alt="5149178a8e838eff767278989f2ed365" src="https://github.com/user-attachments/assets/d276cc40-51c3-463b-98a2-649ec5a49a49" />
+<img width="1795" height="379" alt="084e1421440097c5bf22832546ad3321" src="https://github.com/user-attachments/assets/d1037d0f-c276-4c58-b479-6377f1a490c2" />
 
 ---
 
