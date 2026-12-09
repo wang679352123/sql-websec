@@ -1,14 +1,10 @@
 """
 布尔盲注流程（从 sqli_blind.py 抽出）。
 
-职责：
-    只负责"怎么猜数据"：
+：
       1. 逐位二分查找字符的 ASCII 码；
       2. 把猜出的长字符串还原成 {列1: 列2}。
 
-依赖：
-    sqli_blind.SQLInjection 提供 HTTP 请求、参数解析、判断标志探测等基础能力，
-    本类只继承并补充盲注流程，不重复实现这些逻辑。
 
 用法：
     from Bool_sqli import BoolSQLi
@@ -32,12 +28,6 @@ from sqli_blind import SQLInjection
 
 
 class BoolSQLi(SQLInjection):
-    """布尔盲注：逐位二分猜解，并把结果还原为字典。
-
-    构造函数直接继承 SQLInjection，不重写：
-    调用方仍然可以传 url / table_name / columns / prefix / op 等参数。
-    """
-
     # 二分查找的范围：可见 ASCII
     ascii_lower_bound = 0
     ascii_upper_bound = 127
@@ -45,8 +35,6 @@ class BoolSQLi(SQLInjection):
     # group_concat 用逗号分隔记录，concat_ws 用冒号分隔同一条记录的多列
     record_separate = ","
     field_separate = ":"
-
-    # 注入类型：这个类做的是布尔盲注
     injection_type = "布尔盲注"
 
     def run(self):
@@ -159,7 +147,7 @@ class BoolSQLi(SQLInjection):
         result = ""
         for position in range(
             1, self.max_length + 1
-        ):  # 内置函数 range()：生成 1 ~ max_length 的字符位置序号
+        ):
             lower_bound = self.ascii_lower_bound
             upper_bound = self.ascii_upper_bound
             found_ascii = -1
